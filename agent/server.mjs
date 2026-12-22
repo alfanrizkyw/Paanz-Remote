@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  AGENT_VERSION, CONFIG_PATH, ICON_DIR, PS_DIR, WEB_DIR, ensureDirs, isConfigured, isWindows,
+  AGENT_DIR, AGENT_VERSION, CONFIG_PATH, ICON_DIR, PS_DIR, WEB_DIR, ensureDirs, isConfigured, isTrustedOrigin, isWindows,
   lanAddresses, loadConfig, newId, platformLabel, powershell, proofOf, publicInfo, runPs, timingSafeEqualHex
 } from './lib/core.mjs';
 import { Mirror } from './lib/mirror.mjs';
@@ -17,6 +17,7 @@ const catalog = new AppCatalog();
 const logs = [];
 const tokens = new Map();
 const attempts = new Map();
+const pairings = new Map();
 
 function log(level, msg) {
   const row = { t: Date.now(), level, msg: String(msg).slice(0, 300) };
@@ -127,9 +128,29 @@ function getToken(req, url) {
 function issueToken() {
   const c = loadConfig();
   const token = crypto.randomBytes(24).toString('hex');
-  tokens.set(token, { exp: Date.now() + c.tokenTtlHours * 3600 * 1000, at: Date.now(), ip: '' });
+  tokens.set(token, { exp: Date.now() + c.tokenTtlDays * 86400 * 1000, at: Date.now(), ip: '' });
   for (const [k, v] of tokens) if (v.exp < Date.now()) tokens.delete(k);
   return token;
+}
+
+function tokenTtlMs() {
+  return loadConfig().tokenTtlDays * 86400 * 1000;
+}
+
+// One-time pairing links: `node cli.mjs pair` prints a URL, opening it logs the phone in
+// without ever typing the password, and the secret dies on first use (or after 10 minutes).
+function createPairing() {
+  const secret = crypto.randomBytes(16).toString('hex');
+  pairings.set(secret, { exp: Date.now() + 10 * 60 * 1000 });
+  for (const [k, v] of pairings) if (v.exp < Date.now()) pairings.delete(k);
+  return secret;
+}
+
+function consumePairing(secret) {
+  const rec = pairings.get(secret);
+  if (!rec) return false;
+  pairings.delete(secret);
+  return rec.exp > Date.now();
 }
 
 function checkToken(req, url) {
@@ -138,6 +159,7 @@ function checkToken(req, url) {
   const rec = tokens.get(t);
   if (!rec) return null;
   if (rec.exp < Date.now()) { tokens.delete(t); return null; }
+  if (rec.exp - Date.now() < tokenTtlMs() / 2) rec.exp = Date.now() + tokenTtlMs();
   rec.ip = clientIp(req);
   return t;
 }
@@ -199,13 +221,25 @@ function serveIcon(res, id) {
 
 const POWER_ACTIONS = new Set(['lock', 'sleep', 'reboot', 'shutdown', 'wake-display', 'kill-explorer']);
 
+const SECURITY_HEADERS = {
+  'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+    "img-src 'self' data: blob:; connect-src 'self' blob:; font-src 'self'; object-src 'none'; " +
+    "base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+};
+
 async function handle(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const route = `${req.method} ${url.pathname}`;
   const c = loadConfig();
   const origin = req.headers.origin || '';
 
-  if (origin) {
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
+
+  if (origin && isTrustedOrigin(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Headers', 'authorization, content-type, x-paanz-meta');
@@ -222,13 +256,40 @@ async function handle(req, res) {
       ok: true,
       data: {
         ...publicInfo(),
-        accountHint: c.account ? c.account.slice(0, 1) + '***' : '',
         needsSetup: !isConfigured(),
         features: { apps: isWindows, mirror: isWindows, input: isWindows && c.allowInput, power: isWindows && c.allowPower, push: true },
         salt: c.salt || '',
         serverTime: Date.now()
       }
     });
+  }
+
+  if (route === 'POST /api/pair-init') {
+    if (!isConfigured()) return fail(res, 409, 'device belum di-setup');
+    const ip = clientIp(req);
+    const local = /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(ip);
+    if (!local && !checkToken(req, url)) return fail(res, 401, 'hanya dari perangkat ini atau sesi yang sudah login');
+    const secret = createPairing();
+    log('ok', 'link pairing dibuat (sekali pakai, 10 menit)');
+    return send(res, 200, { ok: true, data: { secret, expiresInSeconds: 600 } });
+  }
+
+  if (route === 'POST /api/pair') {
+    const ip = clientIp(req);
+    const wait = lockedOut(ip);
+    if (wait) return fail(res, 429, `terlalu banyak percobaan, tunggu ${wait}s`, { retryIn: wait });
+    if (!isConfigured()) return fail(res, 409, 'device belum di-setup: jalankan `node cli.mjs setup` di perangkat ini');
+    const body = await readJson(req);
+    const secret = String(body.secret || '').trim().toLowerCase();
+    const cfg = loadConfig();
+    if (!/^[0-9a-f]{32}$/.test(secret) || !consumePairing(secret)) {
+      noteFailure(ip);
+      log('err', `pairing ditolak dari ${ip}`);
+      return fail(res, 401, 'link pairing tidak valid atau sudah dipakai');
+    }
+    const token = issueToken();
+    log('ok', `pairing OK ${cfg.user}@${cfg.account} dari ${ip}`);
+    return send(res, 200, { ok: true, data: { token, ttl: tokenTtlMs(), device: publicInfo() } });
   }
 
   if (route === 'POST /api/login') {
@@ -256,7 +317,7 @@ async function handle(req, res) {
     attempts.delete(ip);
     const token = issueToken();
     log('ok', `login OK ${user}@${account} dari ${ip}`);
-    return send(res, 200, { ok: true, data: { token, ttl: cfg.tokenTtlHours * 3600 * 1000, device: publicInfo() } });
+    return send(res, 200, { ok: true, data: { token, ttl: tokenTtlMs(), device: publicInfo() } });
   }
 
   // The dashboard itself must load before login, otherwise a phone can never reach the form.
@@ -266,8 +327,13 @@ async function handle(req, res) {
   }
 
   // ---- everything below needs a token -------------------------------------
+  // Exception: allow-mirror from the device itself (loopback) so `node cli.mjs allow-mirror`
+  // works without a token; the route still validates method and confirm.
   const token = checkToken(req, url);
-  if (!token) return fail(res, 401, 'belum login atau sesi habis');
+  const localIp = /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(clientIp(req));
+  if (!token && !(url.pathname === '/api/mirror/allow' && localIp)) {
+    return fail(res, 401, 'belum login atau sesi habis');
+  }
 
   if (route === 'POST /api/logout') {
     tokens.delete(token);
@@ -433,6 +499,23 @@ async function handle(req, res) {
     return send(res, out.ok ? 200 : 400, out);
   }
 
+  // One-time Windows Defender exemption so the screen recorder is never blocked again.
+  // Runs an elevated PowerShell (UAC prompt on the device) scoped to this agent folder only.
+  if (url.pathname === '/api/mirror/allow') {
+    const ip = clientIp(req);
+    const local = /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(ip);
+    if (!local && !checkToken(req, url)) return fail(res, 401, 'hanya dari perangkat ini atau sesi yang sudah login');
+    if (req.method === 'GET') {
+      const out = await runPs('allow.ps1', { Check: '1' }, { timeout: 30000 });
+      return send(res, out.ok ? 200 : 500, { ok: Boolean(out.ok), data: out.data ?? null, error: out.error || null });
+    }
+    const body = await readJson(req);
+    if (String(body.confirm || '') !== 'allow-mirror') return fail(res, 400, 'butuh confirm="allow-mirror"');
+    const out = await runPs('allow.ps1', { Apply: '1', Dir: AGENT_DIR }, { timeout: 180000 });
+    log(out.ok ? 'ok' : 'warn', `defender exemption -> ${out.ok ? (out.data && out.data.status) : out.error}`);
+    return send(res, out.ok ? 200 : 422, { ok: Boolean(out.ok), data: out.data ?? null, error: out.error || null });
+  }
+
   if (url.pathname === '/api/mirror/frame') {
     const since = Number(url.searchParams.get('since') || 0);
     if (url.searchParams.get('probe') === '1') {
@@ -497,6 +580,10 @@ export function startServer(opts = {}) {
     if (!isConfigured()) log('warn', 'belum ada akun/password -> jalankan: node cli.mjs setup');
     for (const a of addrs.slice(0, 4)) log('ok', `alamat device: http://${a.address}:${port}  (${a.name})`);
     log('ok', 'buka lewat HP di wifi/tailnet yang sama, atau deploy web/ ke Vercel');
+    if (isWindows && c.mirrorAutoStart) {
+      const out = mirror.start({});
+      log(out.ok ? 'ok' : 'warn', out.ok ? 'mirror native aktif otomatis' : `mirror otomatis gagal: ${out.error}`);
+    }
   });
   server.on('error', (err) => {
     if (err.code === 'EADDRINUSE') log('err', `port ${port} sudah dipakai — mungkin agent lain jalan. Matikan dulu atau pakai --port.`);

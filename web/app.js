@@ -1,6 +1,6 @@
 import { sha256Hex } from './sha256.js';
 
-const LS = 'paanzRemote.v1';
+const LS = 'paanzRemote.v2';
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, html) => {
   const n = document.createElement(tag);
@@ -22,28 +22,29 @@ const state = {
 };
 
 /* ---------------------------------------------------------------- storage */
+// Only the session token is stored — never the password. Tokens last 30 days on the agent
+// and are renewed on use, so the phone stays connected without logging in again.
 function persist() {
-  const data = {
-    account: state.account, user: state.user, devices: state.devices,
-    remember: $('in-remember').checked
-  };
-  if (data.remember) data.password = state.password;
-  try { localStorage.setItem(LS, JSON.stringify(data)); } catch { /* private mode */ }
+  const devices = state.devices.map((d) => ({ ...d, token: state.tokens.get(d.url) || '' }));
+  try { localStorage.setItem(LS, JSON.stringify({ account: state.account, user: state.user, devices })); } catch { /* private mode */ }
 }
 
 function restore() {
   let raw = null;
   try { raw = JSON.parse(localStorage.getItem(LS) || 'null'); } catch { raw = null; }
   if (!raw) return false;
-  state.account = raw.account || '';
-  state.user = raw.user || '';
-  state.password = raw.password || '';
-  state.devices = Array.isArray(raw.devices) ? raw.devices.filter((d) => d && d.url) : [];
+  state.account = String(raw.account || '');
+  state.user = String(raw.user || '');
+  state.devices = Array.isArray(raw.devices) ? raw.devices.filter((d) => d && d.url).map((d) => {
+    const dev = { ...d };
+    const token = String(dev.token || '');
+    delete dev.token;
+    if (token) state.tokens.set(dev.url, token);
+    return dev;
+  }) : [];
   $('in-account').value = state.account;
   $('in-user').value = state.user;
-  $('in-pass').value = state.password;
-  $('in-remember').checked = raw.remember !== false;
-  return Boolean(state.account && state.user && state.password);
+  return state.devices.some((d) => state.tokens.has(d.url));
 }
 
 function normUrl(v) {
@@ -111,7 +112,7 @@ async function api(url, path, opts = {}) {
   } finally {
     clearTimeout(timer);
   }
-  if (res.status === 401) { state.tokens.delete(url); }
+  if (res.status === 401) { state.tokens.delete(url); persist(); }
   const ctype = res.headers.get('content-type') || '';
   if (!ctype.includes('json')) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -127,6 +128,53 @@ async function api(url, path, opts = {}) {
   return data;
 }
 
+/* ------------------------------------------------------------ pairing link */
+// `node cli.mjs pair` prints a one-time link (?d=&a=&u=&k=). Opening it logs this phone in
+// without a password; the secret is single-use and scrubbed from the address bar.
+function takePairLink() {
+  const q = new URLSearchParams(location.search);
+  if (!q.get('d') && !q.get('k')) return null;
+  const link = {
+    url: normUrl(q.get('d') || ''),
+    secret: String(q.get('k') || '').trim().toLowerCase(),
+    account: String(q.get('a') || ''),
+    user: String(q.get('u') || '')
+  };
+  history.replaceState({}, '', location.pathname);
+  return link;
+}
+
+function upsertDevice(url, extra = {}) {
+  let d = state.devices.find((x) => x.url === url);
+  if (!d) {
+    d = { url, name: url, ok: false, state: 'off', platform: '' };
+    state.devices.push(d);
+  }
+  Object.assign(d, extra);
+  return d;
+}
+
+async function usePairLink(link) {
+  if (!link.url) throw new Error('link pairing tidak memuat alamat device');
+  if (link.account) state.account = link.account;
+  if (link.user) state.user = link.user;
+  $('in-account').value = state.account;
+  $('in-user').value = state.user;
+  upsertDevice(link.url);
+  if (link.secret) {
+    const out = await api(link.url, '/api/pair', { json: { secret: link.secret }, timeout: 12000 });
+    state.tokens.set(link.url, out.data.token);
+  } else {
+    await ensureSession(link.url);
+  }
+  try {
+    const hello = await api(link.url, '/api/hello', { timeout: 8000 });
+    if (hello.data && hello.data.name) upsertDevice(link.url, { name: hello.data.name, ok: true, state: 'on', platform: hello.data.platform || '' });
+  } catch { /* nama hanya kosmetik */ }
+  persist();
+  return link.url;
+}
+
 async function loginDevice(url) {
   const hello = await api(url, '/api/hello', { timeout: 9000 });
   const d = hello.data || {};
@@ -135,6 +183,7 @@ async function loginDevice(url) {
   const proof = sha256Hex(`${d.salt}|${state.account}|${state.user}|${state.password}`);
   const out = await api(url, '/api/login', { json: { account: state.account, user: state.user, proof }, timeout: 9000 });
   state.tokens.set(url, out.data.token);
+  persist();
   return { device: d, token: out.data.token };
 }
 
@@ -268,10 +317,15 @@ async function doLogin() {
     if (!online) {
       const first = state.devices[0];
       await ensureSession(first.url);
-      show('devices');
+      renderDevices();
+      openDevice(first.url);
       return finishLogin();
     }
     persist();
+    if (online === 1) {
+      const dev = state.devices.find((d) => d.ok);
+      if (dev) { openDevice(dev.url); return finishLogin(); }
+    }
     show('devices');
   } catch (e) {
     showLoginError(friendlyError(e, state.devices[0].url));
@@ -482,7 +536,8 @@ async function startMirror() {
   $('mirror-off').hidden = true;
   $('mirror-off-note').hidden = true;
   $('btn-share-here').hidden = true;
-  setBar(state.info ? state.info.host : 'device', 'mirror aktif', 'on');
+  const dev = state.devices.find((d) => d.url === url);
+  setBar(dev ? (dev.name || 'device') : 'device', 'mirror aktif', 'on');
   try { await api(url, '/api/mirror/start', { json: { w: state.mirror.w, q: state.mirror.q, fps: state.mirror.fps }, timeout: 15000 }); } catch { /* may already run */ }
   loopFrames();
 }
@@ -542,9 +597,29 @@ function showMirrorTrouble(reason) {
     if (s && s.data && s.data.error) note = s.data.error;
     $('mirror-off-note').textContent = note;
   }).catch(() => { $('mirror-off-note').textContent = note; });
+  // Antivirus blocking the recorder is the one case a second attempt cannot fix.
+  const blocked = /diblokir|antivirus|AMSI/i.test(note);
+  $('btn-mirror-allow').hidden = !blocked;
   $('mirror-off-note').hidden = false;
   $('btn-share-here').hidden = false;
   $('mirror-off').hidden = false;
+}
+
+async function allowMirrorOnce() {
+  const url = state.active;
+  if (!url) return;
+  const okGo = await confirmBox('Izin sekali untuk selamanya?',
+    'Agent akan minta satu izin Windows (UAC) di device untuk mengecualikan folder agent dari antivirus. Setelah itu mirror layar jalan otomatis tanpa izin lagi.');
+  if (!okGo) return;
+  try {
+    const out = await api(url, '/api/mirror/allow', { json: { confirm: 'allow-mirror' }, timeout: 190000 });
+    const d = out.data || {};
+    toast(d.pesan || 'Izin mirror diberikan', 'ok', 6000);
+    $('btn-mirror-allow').hidden = true;
+    startMirror();
+  } catch (e) {
+    toast(friendlyError(e, url), 'err', 6000);
+  }
 }
 
 async function tuneMirror() {
@@ -816,6 +891,7 @@ function wire() {
   $('in-search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(renderApps, 140); });
 
   $('btn-mirror-on').onclick = startMirror;
+  $('btn-mirror-allow').onclick = allowMirrorOnce;
   $('btn-share-here').onclick = startPhoneMirror;
   $('btn-mirror-stop').onclick = () => { stopMirror(); toast('Mirror dihentikan', 'info'); };
   $('btn-wake').onclick = () => power('wake-display');
@@ -872,12 +948,31 @@ function boot() {
   wire();
   const has = restore();
   renderDevices();
+  const link = takePairLink();
+  if (link) {
+    show('login');
+    setBar('Paanz Remote', 'menyambung lewat link pairing…', 'wait');
+    usePairLink(link).then((url) => {
+      toast('Device tersambung — sekali ini saja', 'ok');
+      openDevice(url);
+    }).catch((e) => {
+      setBar('Paanz Remote', 'link pairing gagal', 'off');
+      showLoginError(friendlyError(e, link.url || 'device'));
+    });
+    return;
+  }
   if (has && state.devices.length) {
     show('devices');
-    probeAll(true).then((n) => { if (n) toast(`${n} device tersambung`, 'ok'); });
-  } else {
-    show('login');
+    probeAll(true).then((n) => {
+      if (!n) { show('login'); return; }
+      if (n === 1) {
+        const dev = state.devices.find((d) => d.ok);
+        if (dev) openDevice(dev.url);
+      }
+    });
+    return;
   }
+  show('login');
 }
 
 boot();

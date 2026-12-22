@@ -47,7 +47,7 @@ for (let i = 0; i < 40; i++) {
   await new Promise((r) => setTimeout(r, 500));
 }
 rec('GET /api/hello', hello.status === 200 && hello.data?.ok === true,
-  hello.status === 200 ? `${hello.data?.data?.name} v${hello.data?.data?.version} salt=${String(hello.data?.data?.salt).length}ch` : JSON.stringify(hello).slice(0, 120));
+  hello.status === 200 ? `${hello.data?.data?.name} configured=${hello.data?.data?.configured} salt=${String(hello.data?.data?.salt).length}ch` : JSON.stringify(hello).slice(0, 120));
 const salt = hello.data?.data?.salt || '';
 
 const bad = await getJson('/api/login', { json: { account, user, proof: await saltOf('wrong-password-inti') } });
@@ -63,6 +63,14 @@ token = '';
 const unauth = await getJson('/api/info');
 token = keep;
 rec('tanpa token ditolak', unauth.status === 401, `http ${unauth.status}`);
+
+const pi = await getJson('/api/pair-init', { json: {} });
+const psecret = pi.data?.data?.secret || '';
+const paired = await getJson('/api/pair', { json: { secret: psecret } });
+rec('pairing link sekali pakai', pi.status === 200 && paired.status === 200 && String(paired.data?.data?.token || '').length > 20,
+  `init=${pi.status} pair=${paired.status} ttl=${paired.data?.data?.ttl || '?'}ms`);
+const reuse = await getJson('/api/pair', { json: { secret: psecret } });
+rec('link pairing tak bisa dipakai ulang', reuse.status === 401, `http ${reuse.status}`);
 
 const info = await getJson('/api/info');
 const d = info.data?.data || {};

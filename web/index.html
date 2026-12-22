@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#080B12">
+<meta name="theme-color" content="#05070D">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Kendalikan device dari HP atau laptop: hidupkan, matikan, restart aplikasi, mirror layar.">
@@ -66,7 +66,7 @@
     <div class="hero">
       <div class="brand-mark"><svg class="ic"><use href="#i-cast"/></svg></div>
       <h1>Paanz Remote</h1>
-      <p class="lead">Hidupkan, matikan, restart aplikasi — plus mirror layar — dari HP atau laptop lain. Device dan pengendali harus pakai <b>akun &amp; password yang sama</b>.</p>
+      <p class="lead">Kendalikan device dari HP — masuk sekali, tersambung terus.</p>
     </div>
     <form class="card form" id="form-login" autocomplete="on">
       <label>
@@ -81,24 +81,12 @@
         <span>Password device</span>
         <input id="in-pass" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required>
       </label>
-      <label class="row-inline">
-        <input id="in-remember" type="checkbox" checked>
-        <span>Ingat login di perangkat ini</span>
-      </label>
       <button class="btn primary block" type="submit" id="btn-login">
         <svg class="ic"><use href="#i-power"/></svg><span>Masuk</span>
       </button>
-      <p class="hint" id="login-hint">Password tidak pernah dikirim mentah — browser mengirim hasil hash-nya saja.</p>
       <p class="error-text" id="login-error" role="alert" hidden></p>
     </form>
-    <div class="card">
-      <h2 class="card-title"><svg class="ic"><use href="#i-plus"/></svg>Device belum terdaftar?</h2>
-      <ol class="steps">
-        <li>Di device yang mau dikontrol: instal <a href="https://nodejs.org" target="_blank" rel="noopener">Node.js</a>, lalu jalankan <code>node cli.mjs setup</code> di folder <code>agent/</code>.</li>
-        <li>Jalankan <code>node cli.mjs start</code> — alamat device muncul di terminal.</li>
-        <li>Tempel alamat itu di sini setelah masuk.</li>
-      </ol>
-    </div>
+    <p class="hint center">Device baru? Di device jalankan <code>node cli.mjs setup</code> lalu <code>node cli.mjs pair</code>, buka linknya di HP — langsung masuk tanpa password.</p>
   </section>
 
   <!-- DEVICE LIST -->
@@ -163,6 +151,7 @@
             <p>Pratinjau layar mati</p>
             <p class="hint" id="mirror-off-note" hidden></p>
             <button class="btn primary" id="btn-mirror-on">Nyalakan mirror</button>
+            <button class="btn glass" id="btn-mirror-allow" hidden>Izin sekali, aktif selamanya</button>
             <button class="btn ghost" id="btn-share-here" hidden>Bagikan layar dari device ini</button>
           </div>
           <div class="lock-banner" id="lock-banner" hidden>
@@ -252,20 +241,10 @@
       <div class="card pad">
         <h3 class="mini-title"><svg class="ic"><use href="#i-wifi"/></svg>Akses dari luar rumah</h3>
         <ol class="steps">
-          <li>Install Tailscale (gratis) di device ini dan di HP, login akun Google yang sama.</li>
+          <li>Install <b>Tailscale</b> (gratis) di device dan HP, login akun sama.</li>
           <li>Di device: <code>tailscale serve --https=443 8712</code>.</li>
           <li>Tambahkan <code>https://nama-device.&lt;tailnet&gt;.ts.net</code> di halaman Device.</li>
         </ol>
-        <p class="hint">Sertifikat Tailscale valid, jadi situs HTTPS di Vercel boleh menghubungi device. Tanpa tunnel, pakai mode wifi sama dan buka <code>http://IP-device:8712</code> langsung.</p>
-      </div>
-      <div class="card pad">
-        <h3 class="mini-title"><svg class="ic"><use href="#i-help"/></svg>Batasan platform (jujur)</h3>
-        <ul class="bullets">
-          <li><b>Windows</b>: kontrol penuh — app, mirror, input, power.</li>
-          <li><b>Android</b>: mirror layar via Chrome (Share screen) + jadi pengendali. Menjalankan app pihak ketiga dari browser tidak diizinkan Android; perlu APK pendamping.</li>
-          <li><b>iPhone/iPad</b>: jadi pengendali (buka situs di Safari, Add to Home Screen). Safari tidak mengizinkan browser membaca layar atau menjalankan app, jadi iPhone tidak bisa di-mirror/dikontrol tanpa app native.</li>
-          <li><b>Layar kunci Windows</b> memakai Secure Desktop: butuh izin sistem tingkat tinggi. Tombol buka kunci sudah dicoba otomatis; kalau diblok, panduan muncul di panel.</li>
-        </ul>
       </div>
     </div>
   </section>

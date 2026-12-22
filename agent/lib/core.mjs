@@ -55,14 +55,30 @@ const DEFAULTS = {
   osPassword: '',
   port: 8712,
   host: '0.0.0.0',
-  tokenTtlHours: 12,
+  tokenTtlDays: 30,
   allowPower: true,
   allowInput: true,
   mirrorMaxWidth: 1280,
   mirrorQuality: 55,
   mirrorFps: 6,
+  mirrorAutoStart: true,
   requireTokenForWrite: true
 };
+
+// Only these page origins may call the agent cross-origin. Anything else gets no CORS headers.
+export const TRUSTED_ORIGINS = [
+  'https://paanz-remoteee-device.vercel.app',
+  'https://paanz-remote.vercel.app',
+  'http://localhost:8712',
+  'http://127.0.0.1:8712'
+];
+
+export function isTrustedOrigin(origin) {
+  if (!origin) return true; // same-origin, native clients, curl
+  if (TRUSTED_ORIGINS.includes(origin)) return true;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
+  return /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin);
+}
 
 let cachedConfig = null;
 
@@ -76,7 +92,7 @@ export function loadConfig() {
   }
   cachedConfig = { ...DEFAULTS, ...file };
   if (!Number.isInteger(cachedConfig.port) || cachedConfig.port < 1) cachedConfig.port = DEFAULTS.port;
-  cachedConfig.tokenTtlHours = Math.max(1, Number(cachedConfig.tokenTtlHours) || 12);
+  cachedConfig.tokenTtlDays = Math.min(365, Math.max(1, Number(cachedConfig.tokenTtlDays) || 30));
   cachedConfig.mirrorFps = Math.min(15, Math.max(1, Number(cachedConfig.mirrorFps) || 6));
   cachedConfig.mirrorMaxWidth = Math.min(1920, Math.max(320, Number(cachedConfig.mirrorMaxWidth) || 1280));
   cachedConfig.mirrorQuality = Math.min(95, Math.max(20, Number(cachedConfig.mirrorQuality) || 55));
@@ -198,7 +214,6 @@ export function publicInfo() {
   return {
     name: c.deviceName,
     platform: platformLabel(),
-    version: AGENT_VERSION,
     configured: isConfigured(),
     port: c.port
   };

@@ -69,13 +69,61 @@ async function setup() {
   const salt = cur.salt && cur.account === account && cur.user === user ? cur.salt : newId(16);
   const proof = proofOf({ salt, account, user, password });
   saveConfig({ deviceName, account, user, salt, proof, osPassword, port });
-  console.log('\nTersimpan. Jalanin agent:');
-  console.log(`  node "${SERVER}"`);
-  console.log(`  node cli.mjs url     # lihat alamat untuk dibuka dari HP\n`);
+  console.log('\nAkun device tersimpan. Langkah berikutnya:');
+  console.log(`  node cli.mjs start      # agent jalan`);
+  console.log(`  node cli.mjs pair       # link sambung untuk HP, buka sekali langsung masuk\n`);
 }
 
 function osUser() {
   return String(process.env.USERNAME || process.env.USER || process.env.LOGNAME || 'paanz');
+}
+
+const DASHBOARD_URL = process.env.PAANZ_REMOTE_DASH || 'https://paanz-remoteee-device.vercel.app';
+
+function postJson(port, path, body, headers = {}) {
+  return new Promise((resolve) => {
+    const data = JSON.stringify(body || {});
+    const req = http.request({
+      host: '127.0.0.1', port, path, method: 'POST', timeout: 200000,
+      headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data), ...headers }
+    }, (res) => {
+      let out = '';
+      res.setEncoding('utf8');
+      res.on('data', (d) => { out += d; });
+      res.on('end', () => { try { resolve(JSON.parse(out)); } catch { resolve({ ok: false, error: out.slice(0, 160) }); } });
+    });
+    req.on('error', (e) => resolve({ ok: false, error: e.code === 'ECONNREFUSED' ? 'agent belum jalan — jalankan: node cli.mjs start' : (e.code || e.message) }));
+    req.on('timeout', () => { req.destroy(); resolve({ ok: false, error: 'timeout' }); });
+    req.end(data);
+  });
+}
+
+async function pair() {
+  const c = loadConfig();
+  if (!isConfigured()) { console.log('\njalankan `node cli.mjs setup` dulu untuk bikin akun device.'); process.exitCode = 1; return; }
+  const best = lanAddresses()[0];
+  if (!best) { console.log('\ntidak ada alamat IPv4 — device belum terhubung ke jaringan.'); process.exitCode = 1; return; }
+  const deviceUrl = `http://${best.address}:${c.port}`;
+  const res = await postJson(c.port, '/api/pair-init', {});
+  if (!res || !res.ok) { console.log(`\ngagal: ${res && res.error}`); process.exitCode = 1; return; }
+  const q = `?d=${encodeURIComponent(deviceUrl)}&a=${encodeURIComponent(c.account)}&u=${encodeURIComponent(c.user)}&k=${res.data.secret}`;
+  console.log('\nPaanz Remote — link sambung sekali pakai (10 menit)');
+  console.log(`\n1) Same wifi  -> kirim link ini ke HP, buka, selesai:`);
+  console.log(`   ${deviceUrl}/${q}`);
+  console.log(`\n2) Lewat internet (Vercel + Tailscale) -> pakai link ini:`);
+  console.log(`   ${DASHBOARD_URL}${q}`);
+  console.log('\nHP langsung masuk tanpa password dan tetap tersambung sampai 30 hari.');
+  console.log('Link ini cuma sekali pakai; jalankan ulang perintah ini untuk link baru.\n');
+}
+
+async function allowMirror() {
+  const c = loadConfig();
+  const res = await postJson(c.port, '/api/mirror/allow', { confirm: 'allow-mirror' });
+  if (!res || !res.ok) { console.log(`\ngagal: ${res && res.error}`); process.exitCode = 1; return; }
+  const d = res.data || {};
+  console.log(`\nizin mirror: ${d.status} — ${d.pesan || ''}`);
+  if (d.av && d.av.length) console.log(`antivirus terdaftar: ${d.av.join(', ')}`);
+  console.log('Setelah ini, rekaman layar device jalan otomatis selamanya tanpa izin lagi.\n');
 }
 
 async function showUrl() {
@@ -96,7 +144,7 @@ async function status() {
   console.log(`\nconfig: ${CONFIG_PATH} ${isConfigured() ? '(siap)' : '(BELUM SETUP)'}`);
   console.log(`icons : ${ICON_DIR}`);
   if (res && res.ok) {
-    console.log(`agent : jalan — ${res.data.name} (${res.data.platform}) v${res.data.version}`);
+    console.log(`agent : jalan — ${res.data.name} (${res.data.platform})`);
     console.log(`fitur : ${JSON.stringify(res.data.features)}`);
   } else {
     console.log(`agent : TIDAK jalan (${res && res.error ? res.error : 'no reply'})`);
@@ -126,6 +174,8 @@ async function main() {
   const cmd = (process.argv[2] || 'start').toLowerCase();
   const args = process.argv.slice(3);
   if (cmd === 'setup') return setup();
+  if (cmd === 'pair') return pair();
+  if (cmd === 'allow-mirror') return allowMirror();
   if (cmd === 'url') return showUrl();
   if (cmd === 'status') return status();
   if (cmd === 'install') return install(false);
@@ -141,7 +191,7 @@ async function main() {
     process.on('SIGINT', () => { console.log('\nagent dihentikan'); process.exit(0); });
     return undefined;
   }
-  console.log(`pakai: node cli.mjs <setup|start|status|url|install|uninstall>`);
+  console.log('pakai: node cli.mjs <setup|pair|start|status|url|allow-mirror|install|uninstall>');
   return undefined;
 }
 
