@@ -259,6 +259,7 @@ async function doLogin() {
   if (!state.devices.length) {
     persist();
     show('devices');
+    setBar('Paanz Remote', 'belum ada device', '');
     toast('Tambahkan device dulu, akun akan dicocokkan saat menghubungkan.', 'info');
     return finishLogin();
   }
