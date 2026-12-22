@@ -1,0 +1,14 @@
+{
+  "name": "paanz-remote",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dashboard remote control device (web statis) + agent Node tanpa dependensi",
+  "type": "module",
+  "engines": { "node": ">=18.17" },
+  "scripts": {
+    "build": "node tools/build-web.mjs",
+    "start": "node agent/server.mjs",
+    "setup": "node agent/cli.mjs setup",
+    "check": "node tools/verify.mjs"
+  }
+}

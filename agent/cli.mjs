@@ -1,0 +1,148 @@
+#!/usr/bin/env node
+import readline from 'node:readline';
+import http from 'node:http';
+import path from 'node:path';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
+import {
+  AGENT_VERSION, CONFIG_PATH, ICON_DIR, PS_DIR, WEB_DIR, ensureDirs, isConfigured, isWindows,
+  lanAddresses, loadConfig, newId, powershell, proofOf, runPs, saveConfig
+} from './lib/core.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const SERVER = path.join(here, 'server.mjs');
+
+function ask(rl, q, mask = false) {
+  return new Promise((resolve) => {
+    if (mask && typeof rl._writeToOutput === 'function') {
+      const orig = rl._writeToOutput.bind(rl);
+      rl.stdoutMuted = true;
+      rl._writeToOutput = (s) => {
+        if (rl.stdoutMuted) {
+          // echo only the keystrokes readline re-emits, as asterisks
+          if (s.endsWith('\n') || s === '') orig(s); else rl.output.write('*');
+        } else orig(s);
+      };
+      rl.question(q, (a) => { rl.stdoutMuted = false; rl._writeToOutput = orig; resolve(a); });
+      return;
+    }
+    rl.question(q, resolve);
+  });
+}
+
+function hello(port, host = '127.0.0.1') {
+  return new Promise((resolve) => {
+    const req = http.get({ host, port, path: '/api/hello', timeout: 2500 }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (d) => { body += d; });
+      res.on('end', () => { try { resolve(JSON.parse(body)); } catch { resolve({ ok: false, error: body.slice(0, 120) }); } });
+    });
+    req.on('error', (e) => resolve({ ok: false, error: e.code || e.message }));
+    req.on('timeout', () => { req.destroy(); resolve({ ok: false, error: 'timeout' }); });
+  });
+}
+
+async function setup() {
+  ensureDirs();
+  const cur = loadConfig();
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  console.log('\nPaanz Remote — setup perangkat');
+  console.log(`config: ${CONFIG_PATH}\n`);
+  if (isConfigured()) console.log(`sudah ada: akun "${cur.account}" / user "${cur.user}". Timpa dengan isi baru.\n`);
+
+  const deviceName = (await ask(rl, `Nama device [${cur.deviceName}]: `)).trim() || cur.deviceName;
+  const account = (await ask(rl, `Nama akun (sama di semua device) [${cur.account || 'keluarga'}]: `)).trim() || 'keluarga';
+  const user = (await ask(rl, `User login (sama di semua device) [${cur.user || osUser()}]: `)).trim() || osUser();
+  const password = await ask(rl, 'Password (tidak pernah dikirim apa adanya): ', true);
+  if (!password || password.length < 4) {
+    console.log('\npassword minimal 4 karakter.');
+    rl.close();
+    process.exitCode = 1;
+    return;
+  }
+  const osPassword = await ask(rl, 'Password Windows untuk buka layar kunci (kosongkan untuk lewati): ', true);
+  const portRaw = (await ask(rl, `Port [${cur.port}]: `)).trim();
+  const port = /^\d+$/.test(portRaw) ? Number(portRaw) : cur.port;
+  rl.close();
+
+  const salt = cur.salt && cur.account === account && cur.user === user ? cur.salt : newId(16);
+  const proof = proofOf({ salt, account, user, password });
+  saveConfig({ deviceName, account, user, salt, proof, osPassword, port });
+  console.log('\nTersimpan. Jalanin agent:');
+  console.log(`  node "${SERVER}"`);
+  console.log(`  node cli.mjs url     # lihat alamat untuk dibuka dari HP\n`);
+}
+
+function osUser() {
+  return String(process.env.USERNAME || process.env.USER || process.env.LOGNAME || 'paanz');
+}
+
+async function showUrl() {
+  const c = loadConfig();
+  const addrs = lanAddresses();
+  console.log(`\nPaanz Remote ${AGENT_VERSION} — alamat device (port ${c.port})`);
+  if (!addrs.length) console.log('  (tidak ada IPv4 non-loopback terdeteksi)');
+  for (const a of addrs) console.log(`  http://${a.address}:${c.port}   <- ${a.name}`);
+  console.log(`  file: ${WEB_DIR}`);
+  console.log('\nPakai di HP: buka salah satu alamat di atas (wifi sama) atau pasang Tailscale lalu');
+  console.log('jalankan:  tailscale serve --https=443 ' + c.port);
+  console.log('Lalu buka dashboard Vercel dan tempel https://<nama>.<tailnet>.ts.net\n');
+}
+
+async function status() {
+  const c = loadConfig();
+  const res = await hello(c.port);
+  console.log(`\nconfig: ${CONFIG_PATH} ${isConfigured() ? '(siap)' : '(BELUM SETUP)'}`);
+  console.log(`icons : ${ICON_DIR}`);
+  if (res && res.ok) {
+    console.log(`agent : jalan — ${res.data.name} (${res.data.platform}) v${res.data.version}`);
+    console.log(`fitur : ${JSON.stringify(res.data.features)}`);
+  } else {
+    console.log(`agent : TIDAK jalan (${res && res.error ? res.error : 'no reply'})`);
+    console.log('jalankan: node cli.mjs start');
+  }
+  await showUrl();
+}
+
+async function install(remove) {
+  if (!isWindows) { console.log('autostart terjadwal hanya dibuat untuk Windows.'); return; }
+  const c = loadConfig();
+  const nodeExe = process.execPath;
+  const res = await runPs('install.ps1', {
+    NodeExe: nodeExe,
+    AgentDir: here,
+    Port: c.port,
+    Remove: remove ? 1 : 0
+  }, { timeout: 90000 });
+  console.log(res.ok ? `\n${(res.data && res.data.pesan) || 'selesai'}` : `\ngagal: ${res.error}`);
+  if (res.data && res.data.langkah) {
+    console.log('\nLangkah manual yang masih perlu:');
+    for (const s of res.data.langkah) console.log(`  - ${s}`);
+  }
+}
+
+async function main() {
+  const cmd = (process.argv[2] || 'start').toLowerCase();
+  const args = process.argv.slice(3);
+  if (cmd === 'setup') return setup();
+  if (cmd === 'url') return showUrl();
+  if (cmd === 'status') return status();
+  if (cmd === 'install') return install(false);
+  if (cmd === 'uninstall') return install(true);
+  if (cmd === 'start') {
+    const { startServer } = await import('./server.mjs');
+    const portFlag = args.find((a) => a.startsWith('--port='));
+    const hostFlag = args.find((a) => a.startsWith('--host='));
+    startServer({
+      port: portFlag ? Number(portFlag.split('=')[1]) : undefined,
+      host: hostFlag ? hostFlag.split('=')[1] : undefined
+    });
+    process.on('SIGINT', () => { console.log('\nagent dihentikan'); process.exit(0); });
+    return undefined;
+  }
+  console.log(`pakai: node cli.mjs <setup|start|status|url|install|uninstall>`);
+  return undefined;
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });

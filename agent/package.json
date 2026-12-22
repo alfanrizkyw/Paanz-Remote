@@ -1,0 +1,17 @@
+{
+  "name": "paanz-remote-agent",
+  "version": "1.0.0",
+  "description": "Device-side daemon for Paanz Remote: app control, screen mirror, input, power.",
+  "type": "module",
+  "bin": { "paanz-remote": "./cli.mjs" },
+  "engines": { "node": ">=18.0.0" },
+  "scripts": {
+    "start": "node cli.mjs start",
+    "setup": "node cli.mjs setup",
+    "status": "node cli.mjs status",
+    "install": "node cli.mjs install",
+    "uninstall": "node cli.mjs uninstall"
+  },
+  "license": "MIT",
+  "private": false
+}

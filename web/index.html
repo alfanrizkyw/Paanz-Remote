@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080B12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Kendalikan device dari HP atau laptop: hidupkan, matikan, restart aplikasi, mirror layar.">
+<title>Paanz Remote</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+  <defs>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9M6.4 6.4a8 8 0 1 0 11.2 0"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M4 10h3M4 14h3M17 10h3M17 14h3M10 4v3M14 4v3M10 17v3M14 17v3"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .9-1 1.6v.4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+    <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 7.7-1.5"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></symbol>
+    <symbol id="i-battery" viewBox="0 0 24 24"><rect x="2.5" y="8" width="16" height="8" rx="2"/><path d="M21 11v2"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3.5 9.5a13 13 0 0 1 17 0M6.6 13a9 9 0 0 1 10.8 0M10 16.5a4.5 4.5 0 0 1 4 0"/><path d="M12 20h.01"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-4.5L4 9"/><path d="M4 13a8 8 0 0 0 14 4.5L20 15"/><path d="M4 4v5h5M20 20v-5h-5"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 5H6a2 2 0 0 0-2 2v9"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12 20 4l-3.5 8L20 20z"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></symbol>
+    <symbol id="i-pointer" viewBox="0 0 24 24"><path d="M6 3.5 18 11l-5 1.4L10.6 18z"/></symbol>
+    <symbol id="i-cast" viewBox="0 0 24 24"><path d="M3 18a3 3 0 0 1 3 3M3 13a8 8 0 0 1 8 8M3 8a13 13 0 0 1 13 13"/><path d="M21 4H3v16"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 3 20h18z"/><path d="M12 10v5M12 18h.01"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 13 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-log" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24"><path d="M9 4h6v3H9z"/><path d="M7 6H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-1"/></symbol>
+  </defs>
+</svg>
+
+<div class="bg-orbs" aria-hidden="true"><span></span><span></span><span></span></div>
+
+<header class="appbar" id="appbar" hidden>
+  <button class="icon-btn" id="btn-back" aria-label="Kembali"><svg class="ic"><use href="#i-back"/></svg></button>
+  <div class="appbar-title">
+    <strong id="bar-title">Paanz Remote</strong>
+    <span class="status-line"><i class="dot" id="bar-dot"></i><span id="bar-sub">menghubungkan…</span></span>
+  </div>
+  <button class="icon-btn" id="btn-reconnect" aria-label="Cek koneksi"><svg class="ic"><use href="#i-refresh"/></svg></button>
+</header>
+
+<main id="main">
+
+  <!-- LOGIN -->
+  <section class="screen" id="screen-login">
+    <div class="hero">
+      <div class="brand-mark"><svg class="ic"><use href="#i-cast"/></svg></div>
+      <h1>Paanz Remote</h1>
+      <p class="lead">Hidupkan, matikan, restart aplikasi — plus mirror layar — dari HP atau laptop lain. Device dan pengendali harus pakai <b>akun &amp; password yang sama</b>.</p>
+    </div>
+    <form class="card form" id="form-login" autocomplete="on">
+      <label>
+        <span>Nama akun</span>
+        <input id="in-account" name="username" type="text" inputmode="text" autocomplete="username" placeholder="misal keluarga" required>
+      </label>
+      <label>
+        <span>User</span>
+        <input id="in-user" name="user" type="text" autocomplete="off" placeholder="misal paanz" required>
+      </label>
+      <label>
+        <span>Password device</span>
+        <input id="in-pass" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required>
+      </label>
+      <label class="row-inline">
+        <input id="in-remember" type="checkbox" checked>
+        <span>Ingat login di perangkat ini</span>
+      </label>
+      <button class="btn primary block" type="submit" id="btn-login">
+        <svg class="ic"><use href="#i-power"/></svg><span>Masuk</span>
+      </button>
+      <p class="hint" id="login-hint">Password tidak pernah dikirim mentah — browser mengirim hasil hash-nya saja.</p>
+      <p class="error-text" id="login-error" role="alert" hidden></p>
+    </form>
+    <div class="card">
+      <h2 class="card-title"><svg class="ic"><use href="#i-plus"/></svg>Device belum terdaftar?</h2>
+      <ol class="steps">
+        <li>Di device yang mau dikontrol: instal <a href="https://nodejs.org" target="_blank" rel="noopener">Node.js</a>, lalu jalankan <code>node cli.mjs setup</code> di folder <code>agent/</code>.</li>
+        <li>Jalankan <code>node cli.mjs start</code> — alamat device muncul di terminal.</li>
+        <li>Tempel alamat itu di sini setelah masuk.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- DEVICE LIST -->
+  <section class="screen" id="screen-devices" hidden>
+    <div class="section-head">
+      <h2>Device</h2>
+      <button class="btn ghost" id="btn-add-device"><svg class="ic"><use href="#i-plus"/></svg><span>Tambah</span></button>
+    </div>
+    <form class="card form" id="form-add-device" hidden>
+      <label>
+        <span>Alamat device</span>
+        <input id="in-device-url" type="url" inputmode="url" placeholder="http://192.168.1.6:8712" autocomplete="off" required>
+      </label>
+      <p class="hint">Bisa <code>http://</code> (wifi/LAN) atau <code>https://</code> (Tailscale serve / domain sendiri).</p>
+      <p class="error-text" id="add-error" role="alert" hidden></p>
+      <div class="btn-row">
+        <button class="btn primary" type="submit">Hubungkan</button>
+        <button class="btn ghost" type="button" id="btn-cancel-add">Batal</button>
+      </div>
+    </form>
+    <div class="device-list" id="device-list"></div>
+    <div class="card">
+      <h2 class="card-title"><svg class="ic"><use href="#i-cast"/></svg>Cermin HP ke laptop</h2>
+      <p class="hint">Buka situs ini di Chrome Android, tekan <b>Mulai cermin HP</b>, izinkan <i>Share screen</i>. Bingkai diteruskan lewat agent, jadi laptop bisa lihat layar HP.</p>
+      <div class="btn-row">
+        <button class="btn primary" id="btn-phone-mirror"><svg class="ic"><use href="#i-cast"/></svg><span>Mulai cermin HP</span></button>
+        <button class="btn ghost" id="btn-phone-stop" hidden>Stop</button>
+      </div>
+      <p class="error-text" id="phone-mirror-note" role="status" hidden></p>
+    </div>
+  </section>
+
+  <!-- DEVICE DETAIL -->
+  <section class="screen" id="screen-device" hidden>
+    <nav class="tabs" role="tablist" id="tabs">
+      <button class="tab" role="tab" data-tab="apps" aria-selected="true"><svg class="ic"><use href="#i-grid"/></svg><span>Aplikasi</span></button>
+      <button class="tab" role="tab" data-tab="screen" aria-selected="false"><svg class="ic"><use href="#i-monitor"/></svg><span>Layar</span></button>
+      <button class="tab" role="tab" data-tab="system" aria-selected="false"><svg class="ic"><use href="#i-chip"/></svg><span>Sistem</span></button>
+      <button class="tab" role="tab" data-tab="help" aria-selected="false"><svg class="ic"><use href="#i-help"/></svg><span>Bantuan</span></button>
+    </nav>
+
+    <div class="tabpanel" id="tab-apps">
+      <div class="search-wrap">
+        <svg class="ic search-ic"><use href="#i-search"/></svg>
+        <input id="in-search" type="search" inputmode="search" placeholder="Cari aplikasi…" autocomplete="off" aria-label="Cari aplikasi">
+        <button class="icon-btn" id="btn-refresh-apps" aria-label="Muat ulang daftar aplikasi"><svg class="ic"><use href="#i-refresh"/></svg></button>
+      </div>
+      <div class="list-meta"><span id="apps-meta">memuat…</span></div>
+      <div class="app-grid" id="app-grid"></div>
+      <div class="empty" id="apps-empty" hidden>
+        <svg class="ic"><use href="#i-alert"/></svg>
+        <p id="apps-empty-text">Belum ada aplikasi.</p>
+      </div>
+    </div>
+
+    <div class="tabpanel" id="tab-screen" hidden>
+      <div class="mirror-shell">
+        <div class="mirror-frame" id="mirror-frame">
+          <img id="mirror-img" alt="Tangkapan layar device" width="1280" height="720">
+          <div class="mirror-off" id="mirror-off">
+            <svg class="ic"><use href="#i-monitor"/></svg>
+            <p>Pratinjau layar mati</p>
+            <p class="hint" id="mirror-off-note" hidden></p>
+            <button class="btn primary" id="btn-mirror-on">Nyalakan mirror</button>
+            <button class="btn ghost" id="btn-share-here" hidden>Bagikan layar dari device ini</button>
+          </div>
+          <div class="lock-banner" id="lock-banner" hidden>
+            <svg class="ic"><use href="#i-lock"/></svg>
+            <div>
+              <strong>Layar terkunci</strong>
+              <small id="lock-detail">input mungkin diblok Secure Desktop</small>
+            </div>
+          </div>
+        </div>
+        <div class="mirror-toolbar">
+          <label class="slider">
+            <span>Kualitas</span>
+            <input id="in-quality" type="range" min="20" max="85" step="5" value="55">
+          </label>
+          <label class="slider">
+            <span>FPS</span>
+            <input id="in-fps" type="range" min="1" max="10" step="1" value="5">
+          </label>
+          <label class="row-inline tight"><input id="in-clickmode" type="checkbox" checked><span>Tap = klik</span></label>
+          <button class="icon-btn" id="btn-wake" aria-label="Bangunkan layar"><svg class="ic"><use href="#i-sun"/></svg></button>
+          <button class="icon-btn" id="btn-mirror-stop" aria-label="Matikan mirror"><svg class="ic"><use href="#i-stop"/></svg></button>
+        </div>
+        <div class="meta-row">
+          <span id="mirror-stat">—</span><span id="mirror-latency"></span>
+        </div>
+        <div class="card pad">
+          <h3 class="mini-title"><svg class="ic"><use href="#i-unlock"/></svg>Buka layar kunci</h3>
+          <div class="btn-row">
+            <input id="in-os-pass" type="password" inputmode="text" placeholder="password Windows (opsional)" autocomplete="off" aria-label="Password Windows">
+            <button class="btn primary" id="btn-unlock"><svg class="ic"><use href="#i-unlock"/></svg><span>Buka</span></button>
+          </div>
+          <p class="hint" id="unlock-note">Kalau kosong, agent pakai password yang disimpan saat <code>setup</code>.</p>
+        </div>
+        <div class="card pad">
+          <h3 class="mini-title"><svg class="ic"><use href="#i-keyboard"/></svg>Kirim input</h3>
+          <div class="key-grid" id="key-grid"></div>
+          <div class="btn-row">
+            <input id="in-text" type="text" placeholder="ketik lalu kirim teks…" autocomplete="off" aria-label="Teks untuk dikirim">
+            <button class="btn primary" id="btn-send-text"><svg class="ic"><use href="#i-send"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tabpanel" id="tab-system" hidden>
+      <div class="stat-grid" id="stat-grid"></div>
+      <div class="card pad">
+        <h3 class="mini-title"><svg class="ic"><use href="#i-power"/></svg>Daya &amp; kunci</h3>
+        <div class="toggle-row">
+          <div><strong>Tahan tetap terjaga</strong><small>cegah tidur selama aktif</small></div>
+          <button class="switch" id="sw-awake" role="switch" aria-checked="false" aria-label="Tahan tetap terjaga"><i></i></button>
+        </div>
+        <div class="toggle-row">
+          <div><strong>Jangan kunci layar</strong><small>matikan screensaver &amp; timeout lock</small></div>
+          <button class="switch" id="sw-nolock" role="switch" aria-checked="false" aria-label="Jangan kunci layar"><i></i></button>
+        </div>
+        <div class="btn-wrap">
+          <button class="btn" data-power="wake-display"><svg class="ic"><use href="#i-sun"/></svg><span>Bangunkan</span></button>
+          <button class="btn" data-power="lock"><svg class="ic"><use href="#i-lock"/></svg><span>Kunci</span></button>
+          <button class="btn" data-power="sleep"><svg class="ic"><use href="#i-moon"/></svg><span>Tidur</span></button>
+          <button class="btn danger-outline" data-power="reboot"><svg class="ic"><use href="#i-rotate"/></svg><span>Restart</span></button>
+          <button class="btn danger-outline" data-power="shutdown"><svg class="ic"><use href="#i-power"/></svg><span>Matikan</span></button>
+        </div>
+      </div>
+      <div class="card pad">
+        <h3 class="mini-title"><svg class="ic"><use href="#i-clip"/></svg>Clipboard</h3>
+        <textarea id="in-clip" rows="3" placeholder="isi clipboard device…" aria-label="Clipboard"></textarea>
+        <div class="btn-row">
+          <button class="btn" id="btn-clip-read"><svg class="ic"><use href="#i-copy"/></svg><span>Ambil</span></button>
+          <button class="btn primary" id="btn-clip-write"><svg class="ic"><use href="#i-send"/></svg><span>Kirim</span></button>
+        </div>
+      </div>
+      <div class="card pad">
+        <h3 class="mini-title"><svg class="ic"><use href="#i-log"/></svg>Proses berjalan</h3>
+        <div id="proc-list" class="proc-list"></div>
+        <button class="btn ghost block" id="btn-proc-refresh"><svg class="ic"><use href="#i-refresh"/></svg><span>Muat proses</span></button>
+      </div>
+    </div>
+
+    <div class="tabpanel" id="tab-help" hidden>
+      <div class="card pad" id="diag-card">
+        <h3 class="mini-title"><svg class="ic"><use href="#i-alert"/></svg>Diagnostik koneksi</h3>
+        <pre class="diag" id="diag-out">menekan tombol cek…</pre>
+        <button class="btn primary block" id="btn-diag"><svg class="ic"><use href="#i-refresh"/></svg><span>Jalankan cek otomatis</span></button>
+      </div>
+      <div class="card pad">
+        <h3 class="mini-title"><svg class="ic"><use href="#i-wifi"/></svg>Akses dari luar rumah</h3>
+        <ol class="steps">
+          <li>Install Tailscale (gratis) di device ini dan di HP, login akun Google yang sama.</li>
+          <li>Di device: <code>tailscale serve --https=443 8712</code>.</li>
+          <li>Tambahkan <code>https://nama-device.&lt;tailnet&gt;.ts.net</code> di halaman Device.</li>
+        </ol>
+        <p class="hint">Sertifikat Tailscale valid, jadi situs HTTPS di Vercel boleh menghubungi device. Tanpa tunnel, pakai mode wifi sama dan buka <code>http://IP-device:8712</code> langsung.</p>
+      </div>
+      <div class="card pad">
+        <h3 class="mini-title"><svg class="ic"><use href="#i-help"/></svg>Batasan platform (jujur)</h3>
+        <ul class="bullets">
+          <li><b>Windows</b>: kontrol penuh — app, mirror, input, power.</li>
+          <li><b>Android</b>: mirror layar via Chrome (Share screen) + jadi pengendali. Menjalankan app pihak ketiga dari browser tidak diizinkan Android; perlu APK pendamping.</li>
+          <li><b>iPhone/iPad</b>: jadi pengendali (buka situs di Safari, Add to Home Screen). Safari tidak mengizinkan browser membaca layar atau menjalankan app, jadi iPhone tidak bisa di-mirror/dikontrol tanpa app native.</li>
+          <li><b>Layar kunci Windows</b> memakai Secure Desktop: butuh izin sistem tingkat tinggi. Tombol buka kunci sudah dicoba otomatis; kalau diblok, panduan muncul di panel.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="bottom-tabs" id="bottom-tabs" hidden role="tablist" aria-label="Bagian device">
+  <button class="btab" data-tab="apps" role="tab" aria-selected="true"><svg class="ic"><use href="#i-grid"/></svg><span>App</span></button>
+  <button class="btab" data-tab="screen" role="tab" aria-selected="false"><svg class="ic"><use href="#i-monitor"/></svg><span>Layar</span></button>
+  <button class="btab" data-tab="system" role="tab" aria-selected="false"><svg class="ic"><use href="#i-chip"/></svg><span>Sistem</span></button>
+  <button class="btab" data-tab="help" role="tab" aria-selected="false"><svg class="ic"><use href="#i-help"/></svg><span>Bantuan</span></button>
+</nav>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="modal" id="modal" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <h3 id="modal-title">Konfirmasi</h3>
+    <p id="modal-text">Yakin?</p>
+    <div class="btn-row">
+      <button class="btn danger" id="modal-ok">Ya, lanjutkan</button>
+      <button class="btn ghost" id="modal-cancel">Batal</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="/app.js"></script>
+<noscript><p style="padding:24px;color:#e9eef8">Paanz Remote butuh JavaScript.</p></noscript>
+</body>
+</html>
