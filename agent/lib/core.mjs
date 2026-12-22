@@ -107,6 +107,12 @@ export function saveConfig(patch) {
   return next;
 }
 
+// Re-read config.json so `node cli.mjs setup` takes effect on an already-running agent.
+export function reloadConfig() {
+  cachedConfig = null;
+  return loadConfig();
+}
+
 export function isConfigured() {
   const c = loadConfig();
   return Boolean(c.account && c.user && c.salt && c.proof);

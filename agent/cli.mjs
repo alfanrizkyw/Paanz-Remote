@@ -100,20 +100,29 @@ function postJson(port, path, body, headers = {}) {
 
 async function pair() {
   const c = loadConfig();
-  if (!isConfigured()) { console.log('\njalankan `node cli.mjs setup` dulu untuk bikin akun device.'); process.exitCode = 1; return; }
-  const best = lanAddresses()[0];
-  if (!best) { console.log('\ntidak ada alamat IPv4 — device belum terhubung ke jaringan.'); process.exitCode = 1; return; }
-  const deviceUrl = `http://${best.address}:${c.port}`;
+  if (!isConfigured()) { console.log('\ndaftar akun dulu: node cli.mjs setup'); process.exitCode = 1; return; }
+  const addrs = lanAddresses().filter((a) => !a.address.startsWith('192.168.56.'));
+  if (!addrs.length) { console.log('\ntidak ada alamat IPv4 yang bisa dipakai HP.'); process.exitCode = 1; return; }
   const res = await postJson(c.port, '/api/pair-init', {});
   if (!res || !res.ok) { console.log(`\ngagal: ${res && res.error}`); process.exitCode = 1; return; }
-  const q = `?d=${encodeURIComponent(deviceUrl)}&a=${encodeURIComponent(c.account)}&u=${encodeURIComponent(c.user)}&k=${res.data.secret}`;
-  console.log('\nPaanz Remote — link sambung sekali pakai (10 menit)');
-  console.log(`\n1) Same wifi  -> kirim link ini ke HP, buka, selesai:`);
-  console.log(`   ${deviceUrl}/${q}`);
-  console.log(`\n2) Lewat internet (Vercel + Tailscale) -> pakai link ini:`);
-  console.log(`   ${DASHBOARD_URL}${q}`);
-  console.log('\nHP langsung masuk tanpa password dan tetap tersambung sampai 30 hari.');
-  console.log('Link ini cuma sekali pakai; jalankan ulang perintah ini untuk link baru.\n');
+  const secret = res.data.secret;
+  const q = (deviceUrl) => `?d=${encodeURIComponent(deviceUrl)}&a=${encodeURIComponent(c.account)}&u=${encodeURIComponent(c.user)}&k=${secret}`;
+  console.log('\nPaanz Remote — link sambung (sekali pakai, 10 menit)');
+  console.log('\nKirim SATU link ini ke HP lewat WA/Telegram, buka di HP — langsung masuk tanpa password:');
+  for (const a of addrs) {
+    const deviceUrl = `http://${a.address}:${c.port}`;
+    console.log(`  [${a.name}] ${deviceUrl}/${q(deviceUrl)}`);
+  }
+  const tailscale = lanAddresses().find((a) => a.address.startsWith('100.'));
+  if (tailscale) {
+    const deviceUrl = `http://${tailscale.address}:${c.port}`;
+    console.log(`\nLewat internet (Tailscale aktif di HP), pakai link ini:`);
+    console.log(`  ${DASHBOARD_URL}${q(deviceUrl)}`);
+  } else {
+    console.log('\nLewat internet: jalankan Tailscale di device & HP (tailscale serve --https=443 ' + c.port + '),');
+    console.log(`lalu jalankan ulang perintah ini untuk link internet.`);
+  }
+  console.log('\nLink cuma sekali pakai; kalau salah klik, jalankan ulang `node cli.mjs pair`.\n');
 }
 
 async function allowMirror() {

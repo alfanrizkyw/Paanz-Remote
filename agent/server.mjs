@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   AGENT_DIR, AGENT_VERSION, CONFIG_PATH, ICON_DIR, PS_DIR, WEB_DIR, ensureDirs, isConfigured, isTrustedOrigin, isWindows,
-  lanAddresses, loadConfig, newId, platformLabel, powershell, proofOf, publicInfo, runPs, timingSafeEqualHex
+  lanAddresses, loadConfig, newId, platformLabel, powershell, proofOf, publicInfo, reloadConfig, runPs, timingSafeEqualHex
 } from './lib/core.mjs';
 import { Mirror } from './lib/mirror.mjs';
 import { AppCatalog, matchQuery } from './lib/apps.mjs';
@@ -252,6 +252,7 @@ async function handle(req, res) {
   if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
 
   if (url.pathname === '/api/hello') {
+    reloadConfig();
     return send(res, 200, {
       ok: true,
       data: {
@@ -265,6 +266,7 @@ async function handle(req, res) {
   }
 
   if (route === 'POST /api/pair-init') {
+    reloadConfig();
     if (!isConfigured()) return fail(res, 409, 'device belum di-setup');
     const ip = clientIp(req);
     const local = /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(ip);
@@ -293,6 +295,7 @@ async function handle(req, res) {
   }
 
   if (route === 'POST /api/login') {
+    reloadConfig();
     const ip = clientIp(req);
     const wait = lockedOut(ip);
     if (wait) return fail(res, 429, `terlalu banyak percobaan, tunggu ${wait}s`, { retryIn: wait });
